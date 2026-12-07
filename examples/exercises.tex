@@ -1,0 +1,9 @@
+\ExamSection{解答题}{请写出必要步骤。}
+\begin{problem}[space=33mm,id=demo-binomial]
+\Stem{求 $(1+2x)^6$ 的展开式中 $x^3$ 的系数。}
+\Solution{$\boxed{160}$}{选出三个因子各贡献一个 $2x$，其余因子各贡献 $1$，所以系数为 $\binom63\cdot 2^3=160$。}{先数选取方式，再乘所选因子的系数。}{只写 $\binom63$ 会漏乘 $2^3$。}
+\end{problem}
+\begin{problem}[space=33mm,id=demo-arithmetic]
+\Stem{等差数列 $\{a_n\}$ 中，$a_2=7$，$a_5=19$。求前六项和。}
+\Solution{$\boxed{78}$}{由 $a_5-a_2=3d$ 得公差 $d=4$，于是 $a_1=3$、$a_6=23$。因此 $S_6=\frac{6(3+23)}{2}=78$。}{先由两项之差求公差，再用首末项求和。}{从第 2 项到第 5 项相隔三步，不是四步。}
+\end{problem}

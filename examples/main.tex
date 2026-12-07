@@ -1,0 +1,15 @@
+\documentclass[UTF8,fontset=fandol,zihao=-4]{ctexart}
+\usepackage{templates/mathteach}
+\TeachSetup{title={指数与数列小练习},short-title={指数与数列小练习},
+  grade={高中数学},unit={原创演示},duration={10 分钟},document=exam}
+\def\TeacherEdition{teacher}
+\ifx\DemoEdition\TeacherEdition
+  \TeachSetup{edition=teacher,show-stems=true,show-answers=true,show-hints=true,show-workspace=false}
+\else
+  \TeachSetup{edition=student,show-stems=true,show-answers=false,show-hints=false,show-workspace=true}
+\fi
+\ApplyTeachSetup
+\begin{document}
+\MakeTeachTitle
+\input{examples/exercises}
+\end{document}

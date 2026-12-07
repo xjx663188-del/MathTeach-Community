@@ -1,0 +1,894 @@
+\NeedsTeXFormat{LaTeX2e}[2022-06-01]
+% VERSION is shared with the build and audit tools. Compile from the repository root.
+\ExplSyntaxOn
+\tl_new:N \g_mt_version_tl
+\ior_new:N \g_mt_version_ior
+\ior_open:Nn \g_mt_version_ior { VERSION }
+\ior_str_get:NN \g_mt_version_ior \g_mt_version_tl
+\ior_close:N \g_mt_version_ior
+\cs_new:Npx \MathTeachVersion { \tl_use:N \g_mt_version_tl }
+\ExplSyntaxOff
+\ProvidesPackage{templates/mathteach}[2026/12/01 v\MathTeachVersion\space Visual Refinement Edition]
+% 版本号只来自根目录 VERSION。缺失时立即终止，避免产出无版本、无法核对的 PDF。
+\ExplSyntaxOn
+\tl_if_blank:VTF \g_mt_version_tl {
+  \PackageError{mathteach}{Cannot~read~VERSION~from~the~current~directory}
+   {Compile~from~the~repository~root~that~contains~VERSION.}
+}{}
+\ExplSyntaxOff
+\RequirePackage{iftex}
+\ifXeTeX\else
+  \PackageError{mathteach}{This template requires XeLaTeX}{Select XeLaTeX as the compiler.}
+\fi
+\RequirePackage{amsmath,mathtools}
+\RequirePackage{unicode-math}
+
+% 默认字体体系（Config A）：保持与 v2.5.x 完全一致的稳定基线；
+% 如需启用出版物候选字体（Config B），可在配置中设置 font-profile=editorial。
+\IfFontExistsTF{texgyretermes-regular.otf}{
+  \setmainfont{texgyretermes}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic]
+}{
+  \IfFontExistsTF{Times New Roman}{
+    \PackageWarning{mathteach}{MT-FONT-FALLBACK:main=Times New Roman (texgyretermes not found)}
+    \setmainfont{Times New Roman}
+  }{
+    \IfFontExistsTF{Noto Serif}{
+      \PackageWarning{mathteach}{MT-FONT-FALLBACK:main=Noto Serif (texgyretermes not found)}
+      \setmainfont{Noto Serif}
+    }{
+      \PackageWarning{mathteach}{MT-FONT-FALLBACK:main=DejaVu Serif (texgyretermes not found)}
+      \setmainfont{DejaVu Serif}
+    }
+  }
+}
+\IfFontExistsTF{texgyreheros-regular.otf}{
+  \setsansfont{texgyreheros}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic,Scale=MatchLowercase]
+}{
+  \IfFontExistsTF{Arial}{
+    \PackageWarning{mathteach}{MT-FONT-FALLBACK:sans=Arial (texgyreheros not found)}
+    \setsansfont{Arial}[Scale=MatchLowercase]
+  }{
+    \IfFontExistsTF{Noto Sans}{
+      \PackageWarning{mathteach}{MT-FONT-FALLBACK:sans=Noto Sans (texgyreheros not found)}
+      \setsansfont{Noto Sans}[Scale=MatchLowercase]
+    }{
+      \PackageWarning{mathteach}{MT-FONT-FALLBACK:sans=DejaVu Sans (texgyreheros not found)}
+      \setsansfont{DejaVu Sans}[Scale=MatchLowercase]
+    }
+  }
+}
+\IfFontExistsTF{lmmonolt10-regular.otf}{
+  \setmonofont{lmmonolt10-regular.otf}[Scale=MatchLowercase]
+}{
+  \IfFontExistsTF{DejaVu Sans Mono}{
+    \PackageWarning{mathteach}{MT-FONT-FALLBACK:mono=DejaVu Sans Mono (lmmonolt10 not found)}
+    \setmonofont{DejaVu Sans Mono}[Scale=MatchLowercase]
+  }{
+    \PackageWarning{mathteach}{MT-FONT-FALLBACK:mono=Courier New (lmmonolt10 not found)}
+    \setmonofont{Courier New}[Scale=MatchLowercase]
+  }
+}
+\IfFontExistsTF{texgyretermes-math.otf}{
+  \setmathfont{texgyretermes-math.otf}
+}{
+  \IfFontExistsTF{latinmodern-math.otf}{
+    \PackageWarning{mathteach}{MT-FONT-FALLBACK:math=latinmodern-math.otf (texgyretermes-math not found)}
+    \setmathfont{latinmodern-math.otf}
+  }{
+    \PackageWarning{mathteach}{MT-FONT-FALLBACK:math=STIXTwoMath-Regular.otf (texgyretermes-math not found)}
+    \setmathfont{STIXTwoMath-Regular.otf}
+  }
+}
+
+\RequirePackage{siunitx}
+\sisetup{per-mode=symbol,inter-unit-product=\ensuremath{{}\cdot{}}}
+\RequirePackage{geometry,xcolor,graphicx,booktabs,tabularx,array}
+\RequirePackage{enumitem,needspace,fancyhdr,lastpage}
+\RequirePackage{tikz,pgfplots}
+\pgfplotsset{compat=1.18}
+\usetikzlibrary{arrows.meta,calc,angles,quotes}
+
+% P1 科学插图语义样式系统（兼顾屏幕彩色层级与黑白打印线宽/线型区分）
+% 层级约定：层 0 几何线与电荷；层 +1 点与矢量标签；层 -1 尺寸线（带刻度）
+\tikzset{
+  mt trajectory/.style={draw=MTAccent, line width=1.2pt, solid},
+  mt primary curve/.style={draw=MTAccent, line width=1.1pt, solid},
+  mt secondary curve/.style={draw=MTInk!80, line width=0.85pt, densely dashed},
+  mt auxiliary/.style={draw=MTMuted, line width=0.45pt, dashed},
+  mt auxiliary circle/.style={draw=MTMuted, line width=0.45pt, densely dotted},
+  mt axis/.style={-{Stealth[length=4pt,width=2.8pt]}, draw=MTInk!85, line width=0.6pt},
+  mt boundary/.style={draw=MTInk, line width=0.8pt, solid},
+  mt force/.style={-{Stealth[length=4.5pt,width=3.2pt]}, draw=MTTeacherLine, line width=1.05pt},
+  mt velocity/.style={-{Stealth[length=4.5pt,width=3.2pt]}, draw=MTAccent, line width=1.0pt},
+  mt field/.style={draw=MTMuted, line width=0.5pt},
+  mt label/.style={font=\small, text=MTInk, inner sep=1.5pt},
+  mt important label/.style={font=\small\bfseries, text=MTAccent, inner sep=1.5pt},
+  % 向后兼容已有轻量图元样式
+  mt charge/.style={draw=MTAccent, fill=MTTagBg, thick},
+  mt vec/.style={-{Stealth}, thick, draw=MTTeacherLine},
+  mt vec main/.style={-{Stealth}, very thick, draw=MTTeacherLine},
+  mt aux/.style={mt auxiliary},
+  mt dim/.style={draw=MTMuted, line width=0.4pt}
+}
+\NewDocumentCommand{\MTCharge}{O{below} m m m}{%
+  \draw[mt charge] (#2) circle (0.18);
+  \node at (#2) {\small $#3$};
+  \node[#1=6pt, inner sep=1pt] at (#2) {$#4$};}
+\NewDocumentCommand{\MTVec}{O{right} m m m}{%
+  \draw[mt vec] (#2) -- (#3) node[#1=3pt, inner sep=1pt] {\small $#4$};}
+\NewDocumentCommand{\MTDim}{O{below} m m m}{%
+  \draw[mt dim] (#2) -- (#3);
+  \draw[mt dim] ($(#2)!1.3mm!90:(#3)$) -- ($(#2)!1.3mm!-90:(#3)$);
+  \draw[mt dim] ($(#3)!1.3mm!90:(#2)$) -- ($(#3)!1.3mm!-90:(#2)$);
+  \node[#1=3pt, inner sep=1pt] at ($(#2)!.5!(#3)$) {\small #4};}
+
+\RequirePackage[most]{tcolorbox}
+\RequirePackage{hyperref}
+\hypersetup{hidelinks,unicode=true,pdfcreator={MathTeach v\MathTeachVersion\space / XeLaTeX}}
+\urlstyle{same}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt plus 1pt minus 1pt}
+\setlength{\emergencystretch}{1.5em}
+\setlength{\tabcolsep}{6.5pt}
+\setlist{nosep,leftmargin=1.8em,topsep=3pt,itemsep=2.2pt}
+\setlist[enumerate,1]{label=(\arabic*)}
+\raggedbottom
+\clubpenalty=10000
+\widowpenalty=10000
+\displaywidowpenalty=10000
+\allowdisplaybreaks[1]
+\newcounter{problem}
+\newcounter{example}
+\newcounter{exercise}
+\newcounter{module}
+\newcounter{examsection}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Npos}{\mathbb{N}^{*}}
+\DeclareMathOperator{\Prob}{P}
+\DeclareMathOperator{\E}{E}
+\DeclareMathOperator{\Var}{D}
+\NewDocumentCommand{\Blank}{O{22mm}}{\,\rule[-1.5pt]{#1}{0.4pt}\,}
+
+\ExplSyntaxOn
+\tl_new:N \g_mt_title_tl
+\tl_new:N \g_mt_subtitle_tl
+\tl_new:N \g_mt_short_title_tl
+\tl_new:N \g_mt_student_tl
+\tl_new:N \g_mt_date_tl
+\tl_new:N \g_mt_grade_tl
+\tl_new:N \g_mt_duration_tl
+\tl_new:N \g_mt_unit_tl
+\tl_new:N \g_mt_document_tl
+\tl_new:N \g_mt_edition_tl
+\tl_new:N \g_mt_modules_tl
+\tl_new:N \g_mt_module_breaks_tl
+\tl_new:N \g_mt_workspace_style_tl
+\tl_new:N \g_mt_visual_mode_tl
+\tl_new:N \g_mt_font_profile_tl
+\tl_new:N \g_mt_layout_profile_tl
+\tl_new:N \g_mt_header_profile_tl
+\tl_new:N \g_mt_page_bg_tl
+\tl_new:N \g_mt_ink_tl
+\tl_new:N \g_mt_accent_tl
+\tl_new:N \g_mt_muted_tl
+\tl_new:N \g_mt_kbox_bg_tl
+\tl_new:N \g_mt_kbox_line_tl
+\tl_new:N \g_mt_line_tl
+\tl_new:N \g_mt_ws_bg_tl
+\tl_new:N \g_mt_ws_dot_tl
+\tl_new:N \g_mt_teacher_bg_tl
+\tl_new:N \g_mt_teacher_line_tl
+\tl_new:N \g_mt_teacher_ink_tl
+\tl_new:N \g_mt_tag_bg_tl
+\dim_new:N \g_mt_left_dim
+\dim_new:N \g_mt_right_dim
+\dim_new:N \g_mt_top_dim
+\dim_new:N \g_mt_bottom_dim
+\dim_new:N \g_mt_dot_step_dim
+\dim_new:N \g_mt_dot_size_dim
+\dim_new:N \g_mt_rule_weight_dim
+\dim_new:N \g_mt_accent_rule_dim
+\dim_new:N \g_mt_kbox_rule_dim
+\dim_new:N \g_mt_module_skip_dim
+\dim_new:N \g_mt_item_skip_dim
+\fp_new:N \g_mt_font_fp
+\fp_new:N \g_mt_baseline_fp
+\fp_new:N \g_mt_title_fp
+\fp_new:N \g_mt_subtitle_fp
+\bool_new:N \g_mt_answers_bool
+\bool_new:N \g_mt_stems_bool
+\bool_new:N \g_mt_hints_bool
+\bool_new:N \g_mt_workspace_bool
+\bool_new:N \g_mt_mono_bool
+% 配色只由 monochrome 决定。记录每一次显式设置，供构建报告说明来源与覆盖。
+\bool_new:N \g_mt_mono_seen_bool
+% v2.6.3：请求主题（用户/任务显式）优先于默认；构建覆盖优先于入口声明。
+\cs_new:Npn \mt_requested_theme: {
+ \cs_if_exist:NTF \MtCliRequested { \use:c { MtCliRequested } }
+  { \cs_if_exist:NTF \MtRequestedTheme { \use:c { MtRequestedTheme } } { color } }
+}
+\bool_new:N \g_mt_mono_prev_bool
+\tl_new:N \g_mt_mono_history_tl
+\bool_new:N \g_mt_ws_label_bool
+\keys_define:nn { mathteach } {
+ title .tl_gset:N = \g_mt_title_tl,
+ subtitle .tl_gset:N = \g_mt_subtitle_tl,
+ short-title .tl_gset:N = \g_mt_short_title_tl,
+ student .tl_gset:N = \g_mt_student_tl,
+ date .tl_gset:N = \g_mt_date_tl,
+ grade .tl_gset:N = \g_mt_grade_tl,
+ duration .tl_gset:N = \g_mt_duration_tl,
+ unit .tl_gset:N = \g_mt_unit_tl,
+ document .choices:nn = {exam,lesson,test,guide} {\tl_gset:Nx \g_mt_document_tl {\l_keys_choice_tl}},
+ edition .choices:nn = {student,student-key,teacher,reference} {\tl_gset:Nx \g_mt_edition_tl {\l_keys_choice_tl}},
+ modules .tl_gset:N = \g_mt_modules_tl,
+ module-breaks .tl_gset:N = \g_mt_module_breaks_tl,
+ workspace-style .choices:nn = {auto,blank,dots,ruled,none} {\tl_gset:Nx \g_mt_workspace_style_tl {\l_keys_choice_tl}},
+ visual-mode .choices:nn = {screen,print} {\tl_gset:Nx \g_mt_visual_mode_tl {\l_keys_choice_tl}},
+ font-profile .choices:nn = {fandol,editorial} {\tl_gset:Nx \g_mt_font_profile_tl {\l_keys_choice_tl}},
+ layout-profile .choices:nn = {standard,editorial,margin-notes} {\tl_gset:Nx \g_mt_layout_profile_tl {\l_keys_choice_tl}},
+ header-profile .choices:nn = {standard,editorial} {\tl_gset:Nx \g_mt_header_profile_tl {\l_keys_choice_tl}},
+ dot-step .dim_gset:N = \g_mt_dot_step_dim,
+ dot-size .dim_gset:N = \g_mt_dot_size_dim,
+ rule-weight .dim_gset:N = \g_mt_rule_weight_dim,
+ accent-rule-weight .dim_gset:N = \g_mt_accent_rule_dim,
+ methodbox-rule-weight .dim_gset:N = \g_mt_kbox_rule_dim,
+ module-skip .dim_gset:N = \g_mt_module_skip_dim,
+ item-skip .dim_gset:N = \g_mt_item_skip_dim,
+ show-ws-label .bool_gset:N = \g_mt_ws_label_bool,
+ margin-left .dim_gset:N = \g_mt_left_dim,
+ margin-right .dim_gset:N = \g_mt_right_dim,
+ margin-top .dim_gset:N = \g_mt_top_dim,
+ margin-bottom .dim_gset:N = \g_mt_bottom_dim,
+ font-size .fp_gset:N = \g_mt_font_fp,
+ baseline .fp_gset:N = \g_mt_baseline_fp,
+ title-size .fp_gset:N = \g_mt_title_fp,
+ subtitle-size .fp_gset:N = \g_mt_subtitle_fp,
+ page-bg .tl_gset:N = \g_mt_page_bg_tl,
+ accent .tl_gset:N = \g_mt_accent_tl,
+ ink .tl_gset:N = \g_mt_ink_tl,
+ muted-ink .tl_gset:N = \g_mt_muted_tl,
+ kbox-bg .tl_gset:N = \g_mt_kbox_bg_tl,
+ kbox-line .tl_gset:N = \g_mt_kbox_line_tl,
+ line-color .tl_gset:N = \g_mt_line_tl,
+ ws-bg .tl_gset:N = \g_mt_ws_bg_tl,
+ ws-dot .tl_gset:N = \g_mt_ws_dot_tl,
+ teacher-bg .tl_gset:N = \g_mt_teacher_bg_tl,
+ teacher-line .tl_gset:N = \g_mt_teacher_line_tl,
+ teacher-ink .tl_gset:N = \g_mt_teacher_ink_tl,
+ tag-bg .tl_gset:N = \g_mt_tag_bg_tl,
+ show-answers .bool_gset:N = \g_mt_answers_bool,
+ show-stems .bool_gset:N = \g_mt_stems_bool,
+ show-hints .bool_gset:N = \g_mt_hints_bool,
+ show-workspace .bool_gset:N = \g_mt_workspace_bool,
+ monochrome .code:n = {
+  \str_case:nnF {#1} {
+   {true} {
+    \bool_gset_true:N \g_mt_mono_bool
+   }
+   {false} {
+    \bool_if:NT \g_mt_mono_seen_bool {
+     \bool_if:NT \g_mt_mono_bool {
+      \PackageWarning{mathteach}{MT-CONFLICT:~monochrome~was~explicitly~enabled~and~is~now~disabled;
+       ~the~later~setting~wins~and~the~PDF~will~use~the~standard~colour~theme}
+     }
+    }
+    \bool_gset_false:N \g_mt_mono_bool
+   }
+  } {
+   \PackageError{mathteach}{monochrome~only~accepts~true~or~false}{Use~monochrome=true|false.}
+  }
+  \bool_gset_true:N \g_mt_mono_seen_bool
+  \bool_gset_eq:NN \g_mt_mono_prev_bool \g_mt_mono_bool
+  \tl_gput_right:Nx \g_mt_mono_history_tl
+   { \bool_if:NTF \g_mt_mono_bool {true} {false} , }
+ }
+}
+\NewDocumentCommand{\TeachSetup}{m}{\keys_set:nn{mathteach}{#1}}
+\TeachSetup{
+ title=数学资料,short-title=数学资料,subtitle={},student={},date={},grade=高中数学,duration={},unit={},
+ document=exam,edition=student,modules={goals,knowledge,examples,summary,practice,homework},module-breaks={},
+ visual-mode=screen,workspace-style=auto,dot-step=5mm,dot-size=0.8pt,show-ws-label=false,
+ font-profile=fandol,layout-profile=standard,header-profile=standard,
+ rule-weight=0.45pt,accent-rule-weight=0.75pt,methodbox-rule-weight=0.6pt,
+ module-skip=2.8mm,item-skip=3.4mm,
+ margin-left=22mm,margin-right=18mm,margin-top=19mm,margin-bottom=19mm,
+ font-size=11,baseline=17,title-size=21,subtitle-size=10,
+ page-bg=FFFFFF,ink=222222,accent=38566B,muted-ink=657580,
+ kbox-bg=F2F6F9,kbox-line=8BA3B3,line-color=D5DEE5,
+ ws-bg=FFFFFF,ws-dot=B8C4CE,
+ teacher-bg=FAF4EC,teacher-line=A67C52,teacher-ink=514236,
+ tag-bg=EAF0F4,
+ show-answers=false,show-stems=true,show-hints=false,show-workspace=true,monochrome=false
+}
+\cs_new:Npn \mt_edition_label: {
+ \str_case:Vn \g_mt_edition_tl {{student}{学生版}{student-key}{学生订正版}{teacher}{教师版}{reference}{参考资料}}
+}
+\NewDocumentCommand{\EditionLabel}{}{\mt_edition_label:}
+\NewDocumentCommand{\IfTeacherTF}{+m+m}{
+ \str_if_eq:VnTF \g_mt_edition_tl {student-key}{#2}{\bool_if:NTF \g_mt_answers_bool {#1}{#2}}
+}
+\cs_new_protected:Npn \mt_defcolor:nn #1#2 {\definecolor{#1}{HTML}{#2}}
+\cs_generate_variant:Nn \mt_defcolor:nn {nV}
+
+% P2 可选字体实验配置：仅当 font-profile=editorial 时启用，缺失时显式告警并回退
+\cs_new_protected:Npn \mt_apply_editorial_fonts: {
+ \IfFontExistsTF{STIXTwoText-Regular.otf}{
+  \setmainfont{STIXTwoText}[Extension=.otf,UprightFont=*-Regular,BoldFont=*-Bold,ItalicFont=*-Italic,BoldItalicFont=*-BoldItalic]
+ }{
+  \IfFontExistsTF{STIX Two Text}{
+   \setmainfont{STIX Two Text}
+  }{
+   \PackageWarning{mathteach}{MT-FONT-FALLBACK:editorial-main=keep default (STIX Two Text not found)}
+  }
+ }
+ \IfFontExistsTF{STIXTwoMath-Regular.otf}{
+  \setmathfont{STIXTwoMath-Regular.otf}
+ }{
+  \PackageWarning{mathteach}{MT-FONT-FALLBACK:editorial-math=keep default (STIXTwoMath not found)}
+ }
+ \IfFontExistsTF{Source Han Serif SC}{
+  \setCJKmainfont{Source Han Serif SC}[BoldFont={Source Han Serif SC Bold}]
+ }{
+  \IfFontExistsTF{Noto Serif CJK SC}{
+   \setCJKmainfont{Noto Serif CJK SC}[BoldFont={Noto Serif CJK SC Bold}]
+  }{
+   \PackageWarning{mathteach}{MT-FONT-FALLBACK:editorial-cjk-main=keep default (Source Han / Noto Serif CJK SC not found)}
+  }
+ }
+ \IfFontExistsTF{Source Han Sans SC}{
+  \setCJKsansfont{Source Han Sans SC}[BoldFont={Source Han Sans SC Bold}]
+ }{
+  \IfFontExistsTF{Noto Sans CJK SC}{
+   \setCJKsansfont{Noto Sans CJK SC}[BoldFont={Noto Sans CJK SC Bold}]
+  }{
+   \PackageWarning{mathteach}{MT-FONT-FALLBACK:editorial-cjk-sans=keep default (Source Han / Noto Sans CJK SC not found)}
+  }
+ }
+}
+
+\NewDocumentCommand{\ApplyTeachSetup}{}{
+ % P2 版心对照方案（默认 standard 保持 22/18/19/19mm 基线不变）
+ \str_case:Vn \g_mt_layout_profile_tl {
+  {editorial}{\dim_gset:Nn\g_mt_left_dim{23mm}\dim_gset:Nn\g_mt_right_dim{23mm}\dim_gset:Nn\g_mt_top_dim{22mm}\dim_gset:Nn\g_mt_bottom_dim{23mm}}
+  {margin-notes}{\dim_gset:Nn\g_mt_left_dim{20mm}\dim_gset:Nn\g_mt_right_dim{28mm}\dim_gset:Nn\g_mt_top_dim{21mm}\dim_gset:Nn\g_mt_bottom_dim{22mm}}
+ }
+ \str_if_eq:VnT \g_mt_font_profile_tl {editorial} {\mt_apply_editorial_fonts:}
+ \geometry{a4paper,left=\g_mt_left_dim,right=\g_mt_right_dim,top=\g_mt_top_dim,bottom=\g_mt_bottom_dim,headheight=25pt,headsep=5.0mm,footskip=11mm}
+ \mt_defcolor:nV {MTPageBg} \g_mt_page_bg_tl
+ \mt_defcolor:nV {MTInk} \g_mt_ink_tl
+ \mt_defcolor:nV {MTAccent} \g_mt_accent_tl
+ \mt_defcolor:nV {MTMuted} \g_mt_muted_tl
+ \mt_defcolor:nV {MTKBoxBg} \g_mt_kbox_bg_tl
+ \mt_defcolor:nV {MTKBoxLine} \g_mt_kbox_line_tl
+ \mt_defcolor:nV {MTLine} \g_mt_line_tl
+ \mt_defcolor:nV {MTWsBg} \g_mt_ws_bg_tl
+ \mt_defcolor:nV {MTWsDot} \g_mt_ws_dot_tl
+ \mt_defcolor:nV {MTTeacherBg} \g_mt_teacher_bg_tl
+ \mt_defcolor:nV {MTTeacherLine} \g_mt_teacher_line_tl
+ \mt_defcolor:nV {MTTeacherInk} \g_mt_teacher_ink_tl
+ \mt_defcolor:nV {MTTagBg} \g_mt_tag_bg_tl
+ % tcolorbox 的 borderline 宽度在 \ExplSyntaxOff 之后解析，不能直接传 expl3
+ % 函数；这里预先把长度展开成字面量宏，供组件选项使用。
+ \cs_set:Npx \mtaccentrulept { \dim_to_decimal_in_unit:nn{\g_mt_accent_rule_dim}{1pt}pt }
+ \cs_set:Npx \mtruleweightpt { \dim_to_decimal_in_unit:nn{\g_mt_rule_weight_dim}{1pt}pt }
+ \cs_set:Npx \mtmethodboxrulept { \dim_to_decimal_in_unit:nn{\g_mt_kbox_rule_dim}{1pt}pt }
+ % 只有显式 monochrome=true 才切换灰度主题。visual-mode=print 只负责打印版式
+ % （纯白书写区），不再隐式改变配色；资料类型与版本也不参与配色决策。
+ % - MTWsDot 提升至 0.62 灰度，避免普通激光打印丢失点阵
+ % - MTKBoxBg 设为 0.94 灰度（仅用于 MethodBox，knowledge 为纯白底+上下线）
+ % - MTTeacherBg 设为 0.96 灰度，与白底易错提醒明确区分
+ \bool_if:NT \g_mt_mono_bool {
+   \definecolor{MTPageBg}{gray}{1.0}
+   \definecolor{MTInk}{gray}{0.08}
+   \definecolor{MTAccent}{gray}{0.15}
+   \definecolor{MTMuted}{gray}{0.40}
+   \definecolor{MTKBoxBg}{gray}{0.94}
+   \definecolor{MTKBoxLine}{gray}{0.38}
+   \definecolor{MTLine}{gray}{0.65}
+   \definecolor{MTWsBg}{gray}{1.0}
+   \definecolor{MTWsDot}{gray}{0.62}
+   \definecolor{MTTeacherBg}{gray}{0.96}
+   \definecolor{MTTeacherLine}{gray}{0.28}
+   \definecolor{MTTeacherInk}{gray}{0.10}
+   \definecolor{MTTagBg}{gray}{0.91}
+ }
+ % v2.6.3：把实际生效的调色板写进日志，配色检测据此匹配（支持自定义主题）。
+ \bool_if:NTF \g_mt_mono_bool {
+  \iow_log:x{MT-PALETTE~ink=141414}
+  \iow_log:x{MT-PALETTE~accent=262626}
+  \iow_log:x{MT-PALETTE~muted=666666}
+  \iow_log:x{MT-PALETTE~teacher=474747}
+  \iow_log:x{MT-PALETTE~teacher_ink=1A1A1A}
+  \iow_log:x{MT-PALETTE~tag_bg=E8E8E8}
+  \iow_log:x{MT-PALETTE~line=A6A6A6}
+  \iow_log:x{MT-PALETTE~kbox_bg=F0F0F0}
+  \iow_log:x{MT-PALETTE~ws_dot=9E9E9E}
+ }{
+  \iow_log:x{MT-PALETTE~ink=\tl_use:N\g_mt_ink_tl}
+  \iow_log:x{MT-PALETTE~accent=\tl_use:N\g_mt_accent_tl}
+  \iow_log:x{MT-PALETTE~muted=\tl_use:N\g_mt_muted_tl}
+  \iow_log:x{MT-PALETTE~teacher=\tl_use:N\g_mt_teacher_line_tl}
+  \iow_log:x{MT-PALETTE~teacher_ink=\tl_use:N\g_mt_teacher_ink_tl}
+  \iow_log:x{MT-PALETTE~tag_bg=\tl_use:N\g_mt_tag_bg_tl}
+  \iow_log:x{MT-PALETTE~line=\tl_use:N\g_mt_line_tl}
+  \iow_log:x{MT-PALETTE~kbox_bg=\tl_use:N\g_mt_kbox_bg_tl}
+  \iow_log:x{MT-PALETTE~ws_dot=\tl_use:N\g_mt_ws_dot_tl}
+ }
+ \pagestyle{fancy}\fancyhf{}
+ \fancyhead[L]{\small\sffamily\color{MTMuted}\tl_use:N\g_mt_short_title_tl}
+ \fancyhead[R]{\tcbox[on~line,boxsep=0.5pt,left=4.5pt,right=4.5pt,top=0.7pt,bottom=0.7pt,arc=1.5pt,colback=MTTagBg,colframe=MTTagBg,boxrule=0pt]{\scriptsize\sffamily\bfseries\color{MTAccent}\mt_edition_label:}}
+ \fancyfoot[L]{\footnotesize\color{MTMuted}\tl_use:N\g_mt_grade_tl\enspace$\cdot$\enspace\tl_use:N\g_mt_unit_tl}
+ \fancyfoot[R]{\footnotesize\color{MTMuted}第\,\thepage\,页\enspace/\enspace 共\,\pageref*{LastPage}\,页}
+ \renewcommand{\headrulewidth}{0.35pt}
+ \renewcommand{\headrule}{\hbox to\headwidth{\color{MTLine}\leaders\hrule height \headrulewidth\hfill}}
+ \renewcommand{\footrulewidth}{0pt}
+ \hypersetup{pdftitle={\g_mt_title_tl},pdfauthor={MathTeach~v\MathTeachVersion},pdfsubject={\g_mt_subtitle_tl}}
+ % ws-bg 曾用于点阵作答区底色。v2.6 起作答区为纯白（视觉规范 P0-2），该参数
+ % 不再绘制任何底色；保留键名以兼容旧配置，但显式告警，避免静默失效。
+ \str_case:VnF \g_mt_ws_bg_tl { {FFFFFF}{} {ffffff}{Z} } {
+  \PackageWarning{mathteach}{MT-DEPRECATED:~ws-bg~no~longer~paints~a~background~in~v2.6+;
+   ~writing~areas~are~pure~white.~Use~workspace-style=dots|ruled~or~page-bg~instead}
+ }
+ % 让回归测试从日志读取“实际生效”的视觉变量（而非只看配置默认值）。
+ \iow_log:x{MT-DESIGN~accent-rule=\dim_use:N\g_mt_accent_rule_dim }
+ \iow_log:x{MT-DESIGN~rule=\dim_use:N\g_mt_rule_weight_dim }
+ \iow_log:x{MT-DESIGN~methodbox-rule=\dim_use:N\g_mt_kbox_rule_dim }
+ \iow_log:x{MT-DESIGN~dot-size=\dim_use:N\g_mt_dot_size_dim }
+ \iow_log:x{MT-DESIGN~module-skip=\dim_use:N\g_mt_module_skip_dim }
+ \iow_log:x{MT-DESIGN~item-skip=\dim_use:N\g_mt_item_skip_dim }
+ \iow_log:x{MT-DESIGN~ws-bg=\tl_use:N\g_mt_ws_bg_tl }
+ \AtBeginDocument{
+  \typeout{MT-VERSION:\MathTeachVersion}
+  % document 是资料类型标记：写入日志与 PDF 主题，供审核与任务记录核对；
+  % 版式由 visual-mode、workspace-style、edition 决定，本键不改变版面。
+  \typeout{MT-DOCUMENT:\tl_use:N \g_mt_document_tl}
+  \typeout{MT-PROFILE:\tl_use:N\g_mt_edition_tl\c_colon_str
+   \bool_if:NTF\g_mt_stems_bool{1}{0}\c_colon_str
+   \bool_if:NTF\g_mt_answers_bool{1}{0}\c_colon_str
+   \bool_if:NTF\g_mt_hints_bool{1}{0}\c_colon_str
+   \bool_if:NTF\g_mt_workspace_bool{1}{0}}
+  \typeout{MT-VISUAL:\tl_use:N\g_mt_visual_mode_tl}
+  \typeout{MT-MONOCHROME:\bool_if:NTF\g_mt_mono_bool{true}{false}}
+  \typeout{MT-THEME:\bool_if:NTF\g_mt_mono_bool{gray}{color}}
+  \typeout{MT-THEME-SOURCE:\ifdefined\MtThemeOverride override\else config\fi}
+  \typeout{MT-REQUESTED-THEME:\mt_requested_theme:}
+  \typeout{MT-MONOCHROME-HISTORY:\tl_use:N\g_mt_mono_history_tl}
+  \pagecolor{MTPageBg}
+  \color{MTInk}
+  \fontsize{\fp_use:N\g_mt_font_fp}{\fp_use:N\g_mt_baseline_fp}\selectfont
+  \setlength{\abovedisplayskip}{7pt plus 2pt minus 1pt}
+  \setlength{\belowdisplayskip}{7pt plus 2pt minus 1pt}
+  \setlength{\abovedisplayshortskip}{4.5pt}
+  \setlength{\belowdisplayshortskip}{4.5pt}
+ }
+}
+\cs_new_protected:Npn \mt_field:nn #1#2 {
+ #1：\tl_if_blank:nTF {#2}{\Blank[25mm]}{#2}
+}
+\NewDocumentCommand{\MakeTeachTitle}{}{
+ \thispagestyle{plain}
+ \str_if_eq:VnTF \g_mt_header_profile_tl {editorial}{
+  % P2 编辑感刊头实验方案：细线网格 + 线框版本标 + 克制节奏
+  {\sffamily\footnotesize\color{MTMuted}\g_mt_grade_tl\enspace/\enspace\g_mt_unit_tl\hfill
+   \tcbox[on~line,boxsep=0.5pt,left=4.5pt,right=4.5pt,top=0.7pt,bottom=0.7pt,arc=1pt,colback=MTPageBg,colframe=MTAccent,boxrule=0.45pt]{\scriptsize\sffamily\bfseries\color{MTAccent}\mt_edition_label:}\par}
+  \vspace{2.8mm}
+  {\sffamily\bfseries\fontsize{\fp_use:N\g_mt_title_fp}{\fp_eval:n{\g_mt_title_fp*1.28}}\selectfont\color{MTInk}\g_mt_title_tl\par}
+  \tl_if_blank:VF \g_mt_subtitle_tl {\vspace{1.2mm}{\sffamily\fontsize{\fp_use:N\g_mt_subtitle_fp}{\fp_eval:n{\g_mt_subtitle_fp*1.38}}\selectfont\color{MTAccent}\g_mt_subtitle_tl\par}}
+  \vspace{2.6mm}
+  \str_if_eq:VnF \g_mt_edition_tl {reference}{
+   {\small\color{MTMuted}姓名：\tl_if_blank:VTF\g_mt_student_tl{\Blank[26mm]}{\g_mt_student_tl}
+    \quad 日期：\tl_if_blank:VTF\g_mt_date_tl{\Blank[27mm]}{\g_mt_date_tl}
+    \hfill 建议用时：\g_mt_duration_tl\par}
+  }
+  \vspace{1.8mm}{\color{MTAccent}\hrule height 0.95pt}\vspace{0.5mm}{\color{MTLine}\hrule height 0.35pt}\vspace{3.8mm}
+ }{
+  % 标准刊头（v2.5.4 基准 + 微排版间距校准）
+  {\sffamily\small\color{MTMuted}\g_mt_grade_tl\enspace/\enspace\g_mt_unit_tl\hfill
+   \tcbox[on~line,boxsep=0.5pt,left=4.5pt,right=4.5pt,top=0.7pt,bottom=0.7pt,arc=1.5pt,colback=MTTagBg,colframe=MTTagBg,boxrule=0pt]{\scriptsize\sffamily\bfseries\color{MTAccent}\mt_edition_label:}\par}
+  \vspace{2.5mm}
+  {\sffamily\bfseries\fontsize{\fp_use:N\g_mt_title_fp}{\fp_eval:n{\g_mt_title_fp*1.3}}\selectfont\color{MTInk}\g_mt_title_tl\par}
+  \tl_if_blank:VF \g_mt_subtitle_tl {\vspace{1mm}{\sffamily\fontsize{\fp_use:N\g_mt_subtitle_fp}{\fp_eval:n{\g_mt_subtitle_fp*1.38}}\selectfont\color{MTAccent}\g_mt_subtitle_tl\par}}
+  \vspace{2.5mm}
+  \str_if_eq:VnF \g_mt_edition_tl {reference}{
+   {\small\color{MTMuted}姓名：\tl_if_blank:VTF\g_mt_student_tl{\Blank[26mm]}{\g_mt_student_tl}
+    \quad 日期：\tl_if_blank:VTF\g_mt_date_tl{\Blank[27mm]}{\g_mt_date_tl}
+    \hfill 建议用时：\g_mt_duration_tl\par}
+  }
+  \vspace{1.8mm}{\color{MTAccent}\hrule height 0.85pt}\vspace{3.5mm}
+ }
+}
+\fancypagestyle{plain}{\fancyhf{}\renewcommand{\headrulewidth}{0pt}\fancyfoot[L]{\footnotesize\color{MTMuted}\g_mt_grade_tl\enspace$\cdot$\enspace\g_mt_unit_tl}\fancyfoot[R]{\footnotesize\color{MTMuted}第\,\thepage\,页\enspace/\enspace 共\,\pageref*{LastPage}\,页}}
+
+% 区分“答案可见”和“提示可见”，两开关互不代替。
+% Hint 只在 show-hints=true 时出现（三种发行配置中仅教师版开启）；
+% 是否显示题干由 show-stems 独立控制，二者不再互相隐式改写。
+\NewDocumentCommand{\Stem}{+m}{\bool_if:NT\g_mt_stems_bool{#1}}
+\NewDocumentCommand{\Hint}{+m}{
+ \bool_if:NT\g_mt_hints_bool{
+  \par{\small\color{MTAccent}\textbf{提示}\enspace #1}\par
+ }
+}
+% A multi-page inner tcolorbox cannot split inside another box. In a nested
+% card the outer frame supplies the decoration, the labelled inner text flows.
+\cs_new_protected:Npn \mt_teacher_panel:nn #1#2 {
+ \int_compare:nNnTF{\value{tcblayer}}>{0}{
+  \par\smallskip\group_begin: #2\par\group_end:\smallskip
+ }{
+  \begin{tcolorbox}[enhanced,breakable,frame~hidden,colback=MTTeacherBg,
+   colupper=MTTeacherInk,arc=0pt,boxsep=0mm,#1]
+  #2
+  \end{tcolorbox}
+ }
+}
+\NewDocumentCommand{\TeacherNote}{+m}{
+ \bool_if:NT\g_mt_hints_bool{
+  \mt_teacher_panel:nn{borderline~west={1.8pt}{0pt}{MTTeacherLine},left=3.2mm,right=3mm,top=1.6mm,bottom=1.6mm,before~skip=2mm,after~skip=2mm}
+   {{\small\sffamily\bfseries\color{MTTeacherLine}教学提示}\enspace{\small #1}}
+ }
+}
+\NewDocumentCommand{\TeacherBox}{O{}m+m}{
+ \bool_if:NT\g_mt_hints_bool{
+  \mt_teacher_panel:nn{borderline~west={1.8pt}{0pt}{MTTeacherLine},left=3.2mm,right=3mm,top=1.6mm,bottom=1.6mm,before~skip=2mm,after~skip=2mm,#1}
+   {{\small\sffamily\bfseries\color{MTTeacherLine}#2}\par\smallskip{\small #3}}
+ }
+}
+\NewDocumentCommand{\ScoreRule}{+m}{
+ \bool_if:nT{\g_mt_answers_bool && \g_mt_hints_bool}{
+  \mt_teacher_panel:nn{borderline~west={1.5pt}{0pt}{MTTeacherLine},left=3mm,right=2.5mm,top=1.2mm,bottom=1.2mm,before~skip=1.5mm,after~skip=1.5mm}
+   {{\small\sffamily\bfseries\color{MTTeacherLine}评分细则}\enspace{\small #1}}
+ }
+}
+\NewDocumentCommand{\Reveal}{O{12mm}+m}{\bool_if:NTF\g_mt_answers_bool{#2}{\WriteArea{#1}}}
+
+% P0-1 & P0-4：统一答案、解析与核心方法视觉层级；易错点改为纯白底轻量短竖标，与教学提示明确区分
+\NewDocumentCommand{\Solution}{+m+m+m+m}{
+ \bool_if:NT\g_mt_answers_bool{
+  \par\group_begin:
+  \setlength{\parskip}{3pt plus 0.5pt minus 0.5pt}
+  \bool_if:NT\g_mt_stems_bool{\vspace{2mm}}
+  {\small\sffamily\bfseries\color{MTAccent}答案}\enspace #1\par
+  \tl_if_blank:nF{#2}{{\small\sffamily\bfseries\color{MTInk}解析}\enspace #2\par}
+  \tl_if_blank:nF{#3}{{\small\sffamily\bfseries\color{MTAccent}核心方法}\enspace #3\par}
+  \tl_if_blank:nF{#4}{\bool_if:NT\g_mt_hints_bool{
+   \int_compare:nNnTF{\value{tcblayer}}>{0}{
+    \par\smallskip{\small\sffamily\bfseries\color{MTTeacherLine}易错点}\enspace{\small #4}\par
+   }{
+    \begin{tcolorbox}[enhanced,breakable,frame~hidden,colback=MTPageBg,colupper=MTInk,
+     borderline~west={1.6pt}{0pt}{MTTeacherLine},arc=0pt,left=2.8mm,right=0mm,top=0.6mm,bottom=0.6mm,boxsep=0mm,before~skip=1.5mm,after~skip=1.5mm]
+     {\small\sffamily\bfseries\color{MTTeacherLine}易错点}\enspace{\small #4}
+    \end{tcolorbox}
+   }
+  }}
+  \group_end:
+ }
+}
+
+% P0-2：重塑学生版作答区域（dots 模式取消圆角虚线外框与底色，改用纯白底+克制点阵+轻量起止刻度）
+\tl_new:N \l_mt_ws_effective_tl
+\cs_new_protected:Npn \mt_draw_dots:n #1 {
+ \par\vspace{1.5mm}\noindent
+ \begin{tikzpicture}
+  \pgfmathsetlengthmacro{\mt@w}{\linewidth-0.4pt}
+  \pgfmathsetlengthmacro{\mt@h}{#1-0.4pt}
+  \pgfmathsetlengthmacro{\mt@step}{\dim_to_decimal_in_unit:nn{\g_mt_dot_step_dim}{1pt}pt}
+  \pgfmathtruncatemacro{\mt@rows}{max(1,floor((\dim_to_decimal_in_unit:nn{#1}{1pt}-6)/\dim_to_decimal_in_unit:nn{\g_mt_dot_step_dim}{1pt}))}
+  \useasboundingbox (0,0) rectangle (\mt@w,\mt@h);
+  % 轻量起止角标（非封闭边框，保持纯白极简秩序）
+  \draw[MTLine,line~width=0.35pt] (0,\mt@h) -- (2.5mm,\mt@h);
+  \draw[MTLine,line~width=0.35pt] (0,\mt@h) -- (0,\mt@h-2.5mm);
+  \draw[MTLine,line~width=0.35pt] (\mt@w,0) -- (\mt@w-2.5mm,0);
+  \draw[MTLine,line~width=0.35pt] (\mt@w,0) -- (\mt@w,2.5mm);
+  \foreach \r in {1,...,\mt@rows} {
+   \draw[MTWsDot,line~width=\dim_use:N\g_mt_dot_size_dim,line~cap=round,dash~pattern=on~0.1pt~off~\mt@step]
+    (2.5mm, \r*\mt@step) -- (\mt@w-2.5mm, \r*\mt@step);
+  }
+ \end{tikzpicture}\par
+}
+\cs_new_protected:Npn \mt_resolve_ws_style:n #1 {
+ \str_if_eq:nnTF{#1}{inherit}{
+  \str_if_eq:VnTF\g_mt_workspace_style_tl{auto}{
+   \bool_if:nTF{\str_if_eq_p:Vn \g_mt_visual_mode_tl {print}}{
+    \tl_set:Nn\l_mt_ws_effective_tl{blank}
+   }{
+    \tl_set:Nn\l_mt_ws_effective_tl{dots}
+   }
+  }{
+   \tl_set_eq:NN\l_mt_ws_effective_tl\g_mt_workspace_style_tl
+  }
+ }{
+  \tl_set:Nn\l_mt_ws_effective_tl{#1}
+ }
+}
+\dim_new:N \l_mt_ruled_h_dim
+\dim_new:N \l_mt_ruled_step_dim
+\int_new:N \l_mt_ruled_rows_int
+\cs_new_protected:Npn \mt_draw_ruled:n #1 {
+ \par\noindent
+ \dim_set:Nn \l_mt_ruled_h_dim {#1}
+ \int_set:Nn \l_mt_ruled_rows_int {
+  \int_max:nn {1} { \fp_to_int:n { round(\dim_to_fp:n{#1}/\dim_to_fp:n{6.5mm}) } }
+ }
+ \dim_set:Nn \l_mt_ruled_step_dim {
+  \fp_to_dim:n { \dim_to_fp:n {#1} / \l_mt_ruled_rows_int }
+ }
+ \begin{tikzpicture}
+  \pgfmathsetlengthmacro{\mt@rw}{\linewidth-0.25pt}
+  \pgfmathsetlengthmacro{\mt@rs}{\dim_use:N \l_mt_ruled_step_dim}
+  \pgfmathtruncatemacro{\mt@rn}{\l_mt_ruled_rows_int}
+  \useasboundingbox (0,0) rectangle (\mt@rw, \dim_use:N \l_mt_ruled_h_dim);
+  \foreach \r in {1,...,\mt@rn} {
+   \draw[MTLine,line~width=0.3pt] (0,{\r*\mt@rs-0.15pt}) -- (\mt@rw,{\r*\mt@rs-0.15pt});
+  }
+ \end{tikzpicture}\par
+}
+\cs_new_protected:Npn \mt_write_area:nn #1#2 {
+ \bool_if:NT\g_mt_workspace_bool{
+  \mt_resolve_ws_style:n{#2}
+  \str_if_eq:VnF\l_mt_ws_effective_tl{none}{
+   \dim_compare:nNnT{#1}>{0pt}{
+    \bool_if:NT\g_mt_ws_label_bool{\par\vspace{1mm}{\scriptsize\color{MTMuted}书写区}\par\nobreak}
+    \str_case:VnF\l_mt_ws_effective_tl{
+     {dots}{\mt_draw_dots:n{#1}}
+     {ruled}{\mt_draw_ruled:n{#1}}
+    }{\par\vspace*{#1}}
+   }
+  }
+ }
+}
+\NewDocumentCommand{\WriteArea}{O{inherit}m}{\mt_write_area:nn{#2}{#1}}
+
+% 选项按实际宽度测量；显式 [1]、[2]、[4] 可覆盖自动布局。
+\box_new:N\l_mt_choice_a_box
+\box_new:N\l_mt_choice_b_box
+\box_new:N\l_mt_choice_c_box
+\box_new:N\l_mt_choice_d_box
+\dim_new:N\l_mt_choice_max_dim
+\int_new:N\l_mt_cols_int
+\cs_new_protected:Npn\mt_option:nn#1#2{\textbf{#1.}\enspace #2}
+\clist_const:Nn \c_mt_choice_follow_clist
+ {\Solution,\TeacherNote,\TeacherBox,\ScoreRule,\Hint,\Reveal,\begin,\end,\par,\relax}
+\cs_new_protected:Npn \mt_choice_check_one:n #1 {
+ \clist_map_inline:Nn \c_mt_choice_follow_clist {
+  \tl_if_eq:nnT {#1} {##1} {
+   \PackageError{mathteach}
+    {Choices~requires~4~options}
+    {The~fourth~argument~was~parsed~as~\token_to_str:N ##1,~which~usually~means~only~3~options~were~given.~Use~\string\Choices\{A\}\{B\}\{C\}\{D\}.}
+  }
+ }
+}
+\cs_new_protected:Npn \mt_choice_guard:nnn #1#2#3 {
+ \mt_choice_check_one:n {#1}
+ \mt_choice_check_one:n {#2}
+ \mt_choice_check_one:n {#3}
+}
+\NewDocumentCommand{\Choices}{O{auto}mmmm}{
+ \group_begin:
+ \mt_choice_guard:nnn{#3}{#4}{#5}
+ \dim_zero:N\l_mt_choice_max_dim
+ \hbox_set:Nn\l_mt_choice_a_box{\mt_option:nn{A}{#2}}
+ \hbox_set:Nn\l_mt_choice_b_box{\mt_option:nn{B}{#3}}
+ \hbox_set:Nn\l_mt_choice_c_box{\mt_option:nn{C}{#4}}
+ \hbox_set:Nn\l_mt_choice_d_box{\mt_option:nn{D}{#5}}
+ \clist_map_inline:nn{a,b,c,d}{
+  \dim_set:Nn\l_mt_choice_max_dim{\dim_max:nn{\l_mt_choice_max_dim}{\box_wd:c{l_mt_choice_##1_box}}}
+ }
+ \str_if_eq:nnTF{#1}{auto}{
+  \int_set:Nn\l_mt_cols_int{1}
+  \dim_compare:nNnT{\l_mt_choice_max_dim}<{.5\linewidth-12pt}{\int_set:Nn\l_mt_cols_int{2}}
+  \dim_compare:nNnT{\l_mt_choice_max_dim}<{.25\linewidth-12pt}{\int_set:Nn\l_mt_cols_int{4}}
+ }{\int_set:Nn\l_mt_cols_int{#1}}
+ \typeout{MT-CHOICES:\int_use:N\l_mt_cols_int}
+ \par\vspace{1.2mm}\noindent
+ \renewcommand{\arraystretch}{1.45}
+ \int_case:nnF{\l_mt_cols_int}{
+  {4}{\begin{tabularx}{\linewidth}{@{}XXXX@{}}\leavevmode\hbox_unpack:N\l_mt_choice_a_box&\leavevmode\hbox_unpack:N\l_mt_choice_b_box&\leavevmode\hbox_unpack:N\l_mt_choice_c_box&\leavevmode\hbox_unpack:N\l_mt_choice_d_box\end{tabularx}}
+  {2}{\begin{tabularx}{\linewidth}{@{}XX@{}}\leavevmode\hbox_unpack:N\l_mt_choice_a_box&\leavevmode\hbox_unpack:N\l_mt_choice_b_box\\\leavevmode\hbox_unpack:N\l_mt_choice_c_box&\leavevmode\hbox_unpack:N\l_mt_choice_d_box\end{tabularx}}
+  {1}{\begin{tabularx}{\linewidth}{@{}X@{}}\leavevmode\hbox_unpack:N\l_mt_choice_a_box\\\leavevmode\hbox_unpack:N\l_mt_choice_b_box\\\leavevmode\hbox_unpack:N\l_mt_choice_c_box\\\leavevmode\hbox_unpack:N\l_mt_choice_d_box\end{tabularx}}
+ }{\PackageError{mathteach}{Choices layout must be auto, 1, 2 or 4}{Use the documented layout values.}}
+ \par\group_end:
+}
+
+% 题型标题随下一题入盒，避免标题单独留在上一页末尾。
+\tl_new:N\g_mt_pending_section_tl
+\NewDocumentCommand{\ExamSection}{mm}{
+ \stepcounter{examsection}
+ \tl_gset:Nx\g_mt_pending_section_tl{
+  \exp_not:N\mt_exam_heading:nnn{\int_use:c{c@examsection}}{\exp_not:n{#1}}{\exp_not:n{#2}}
+ }
+}
+\cs_new_protected:Npn\mt_exam_heading:nnn#1#2#3{
+ \par\vspace{2.2mm}
+ {\sffamily\bfseries\fontsize{12}{18}\selectfont\color{MTInk}\zhnumber{#1}、#2}\par
+ \tl_if_blank:nF{#3}{{\small\color{MTMuted}#3}\par}
+ \vspace{1.2mm}
+}
+% Record shipout locations without typesetting the item a second time.
+\int_new:N \g_mt_item_serial_int
+\NewDocumentCommand{\MTItemPosition}{mmmm}{
+ \cs_gset:cpn{mt_pos_#1_#2_page:}{#3}
+ \cs_gset:cpn{mt_pos_#1_#2_y:}{#4}
+}
+% 上一遍题目起止处的页面已用高度 \pagetotal（单位 sp）。用“页高差”而不是
+% \savepos 的 y 差度量题目高度：题目排在页首时 TeX 用 \topskip 而非常规行距，
+% 直接读 y 会把短题高度少算约一个 \topskip，令 Needspace 在“留在本页/移到下页”
+% 两个不动点之间来回跳（v2.6.0 数列教师版与函数卷教师版实测）。
+\NewDocumentCommand{\MTItemTotal}{mmm}{
+ \cs_gset:cpn{mt_total_#1_#2:}{#3}
+}
+% 短题预留量写回 aux，下一遍只增不减：自适应分页因此单调收敛，不会震荡。
+\NewDocumentCommand{\MTItemReserve}{mm}{
+ \cs_gset:cpn{mt_reserve_#1:}{#2}
+}
+\cs_new_protected:Npn\mt_mark_item:n#1{
+ \tex_savepos:D
+ \protected@write\@auxout{}{
+  \string\MTItemPosition{\int_use:N\g_mt_item_serial_int}{#1}
+   {\noexpand\number\noexpand\ReadonlyShipoutCounter}
+   {\noexpand\number\noexpand\tex_lastypos:D}
+  \string\MTItemTotal{\int_use:N\g_mt_item_serial_int}{#1}
+   {\dim_to_decimal_in_sp:n{\pagetotal}}
+ }
+}
+\cs_new:Npn\mt_old_pos:nn#1#2{\use:c{mt_pos_\int_use:N\g_mt_item_serial_int _#1_#2:}}
+\cs_new:Npn\mt_item_total:n#1{\use:c{mt_total_\int_use:N\g_mt_item_serial_int _#1:}}
+\cs_new_protected:Npn\mt_reserve_item:n#1{
+ \dim_set:Nn\l_mt_block_dim{3\baselineskip}
+ \tl_if_empty:NF\g_mt_pending_section_tl{\dim_set:Nn\l_mt_block_dim{6\baselineskip}}
+ \bool_if:NT\l_mt_keep_bool{
+  \cs_if_exist:cT{mt_pos_\int_use:N\g_mt_item_serial_int _end_page:}{
+   \int_set:Nn\l_tmpa_int{\mt_old_pos:nn{end}{page}-\mt_old_pos:nn{start}{page}}
+   \dim_set:Nn\l_tmpa_dim{\textheight}
+   % 只有整题落在同一页（pages=0）才能用页高差度量；跨页题目保持“允许断页”，
+   % 不能拿两页各自的页高相减。
+   \int_compare:nNnT{\l_tmpa_int}<{1}{
+    \cs_if_exist:cT{mt_total_\int_use:N\g_mt_item_serial_int _end:}{
+     % 同页题目：上一遍实际占用的页高。
+     \dim_set:Nn\l_tmpa_dim{\mt_item_total:n{end}sp-\mt_item_total:n{start}sp}
+     \dim_compare:nNnT{\l_tmpa_dim}<{0pt}{\dim_set:Nn\l_tmpa_dim{0pt}}
+     % 题目从页首开始时 \topskip 取代常规行距，测量值偏小，补回页首胶。
+     \dim_compare:nNnT{\mt_item_total:n{start}sp}<{1sp}
+      {\dim_add:Nn\l_tmpa_dim{\topskip}}
+    }
+   }
+   \dim_compare:nNnTF{\l_tmpa_dim}<{.333\textheight}{
+    % 短题：预留量取“上一遍实测高度”与“历史预留量”的较大者（单调不减）。
+    \cs_if_exist:cT{mt_reserve_\int_use:N\g_mt_item_serial_int :}{
+     \dim_set:Nn\l_mt_block_dim{\dim_max:nn{\l_mt_block_dim}{\use:c{mt_reserve_\int_use:N\g_mt_item_serial_int :}sp}}
+    }
+    \dim_set:Nn\l_mt_block_dim{\dim_max:nn{\l_mt_block_dim}{\l_tmpa_dim}}
+    \protected@write\@auxout{}{
+     \string\MTItemReserve{\int_use:N\g_mt_item_serial_int}
+      {\dim_to_decimal_in_sp:n{\l_mt_block_dim}}
+    }
+   }{
+    \dim_compare:nNnF{\l_tmpa_dim}<{\textheight-20pt}{
+     \PackageInfo{mathteach}{Long~item~#1~is~allowed~to~break~across~pages}
+    }
+   }
+  }
+ }
+ \Needspace{\l_mt_block_dim}
+}
+\dim_new:N\l_mt_space_dim
+\dim_new:N\l_mt_block_dim
+\tl_new:N\l_mt_score_tl
+\tl_new:N\l_mt_tag_tl
+\tl_new:N\l_mt_id_tl
+\tl_new:N\l_mt_ws_item_tl
+\bool_new:N\l_mt_keep_bool
+\keys_define:nn{mathteach/problem}{
+ space .dim_set:N=\l_mt_space_dim,
+ tag .tl_set:N=\l_mt_tag_tl,
+ score .tl_set:N=\l_mt_score_tl,
+ id .tl_set:N=\l_mt_id_tl,
+ ws-style .tl_set:N=\l_mt_ws_item_tl,
+ keep .bool_set:N=\l_mt_keep_bool
+}
+\cs_new_protected:Npn\mt_problem:nnn#1#2#3{
+ \par\group_begin:
+ \keys_set:nn{mathteach/problem}{space=0mm,tag={},score={},id={},ws-style=inherit,keep=true,#2}
+ \int_gincr:N\g_mt_item_serial_int
+ \mt_reserve_item:n{#1}
+ \mt_mark_item:n{start}
+  \tl_use:N\g_mt_pending_section_tl
+  \tl_gclear:N\g_mt_pending_section_tl
+  \noindent\refstepcounter{#1}
+  \typeout{MT-ITEM:#1:\arabic{#1}:\tl_use:N\l_mt_id_tl}
+  \tl_if_blank:VF\l_mt_id_tl{\exp_args:NV\label\l_mt_id_tl}
+  \str_case:nn{#1}{
+   {problem}{{\bfseries\color{MTInk}\arabic{problem}.}\enspace}
+   {example}{{\sffamily\bfseries\color{MTAccent}例\,\arabic{example}}\enspace}
+   {exercise}{{\sffamily\bfseries\color{MTAccent}练习\,\arabic{exercise}}\enspace}
+  }
+  \tl_if_blank:VF\l_mt_score_tl{（\l_mt_score_tl 分）\enspace}
+  \tl_if_blank:VF\l_mt_tag_tl{\tcbox[on~line,boxsep=0.6pt,left=4.5pt,right=4.5pt,top=0.7pt,bottom=0.7pt,arc=1.5pt,colback=MTTagBg,colframe=MTTagBg,boxrule=0pt]{\footnotesize\sffamily\bfseries\color{MTAccent}\l_mt_tag_tl}\hspace{0.5em}}
+  #3\par
+  \mt_write_area:VV \l_mt_space_dim \l_mt_ws_item_tl
+ \mt_mark_item:n{end}
+ \par\vspace{\g_mt_item_skip_dim}\group_end:
+}
+\cs_generate_variant:Nn \mt_write_area:nn {VV}
+\NewDocumentEnvironment{problem}{O{}+b}{\mt_problem:nnn{problem}{#1}{#2}}{}
+\NewDocumentEnvironment{example}{O{}+b}{\mt_problem:nnn{example}{#1}{#2}}{}
+\NewDocumentEnvironment{exercise}{O{}+b}{\mt_problem:nnn{exercise}{#1}{#2}}{}
+
+% P0-3：优化模块标题（短用时信息同行右对齐；长导语自动回落为下挂次级段落；长标题自动换行无 Overfull）
+\box_new:N \l_mt_mod_meta_box
+\dim_new:N \l_mt_mod_meta_dim
+\NewDocumentCommand{\ModuleTitle}{mm}{
+ \par\Needspace{10\baselineskip}\stepcounter{module}
+ \vspace{\g_mt_module_skip_dim}
+ \tl_if_blank:nTF{#2}{
+  {\sffamily\bfseries\fontsize{13}{19}\selectfont\color{MTAccent}\makebox[7.5mm][l]{\int_compare:nNnT{\value{module}}<{10}{0}\arabic{module}}\color{MTInk}#1\par}
+  \vspace{1mm}{\color{MTLine}\hrule height \g_mt_rule_weight_dim}\vspace{1.8mm}
+ }{
+  \hbox_set:Nn \l_mt_mod_meta_box {\small\sffamily\color{MTMuted}#2}
+  \dim_compare:nNnTF{\box_wd:N\l_mt_mod_meta_box}<{.28\linewidth}{
+   \noindent
+   % 说明与标题首行必须同基线：两个 p 列共享同一行 \@arstrutbox，
+   % 单用 r 列会与 p 列的 strut 相差约 15.4pt（实测）。
+   \dim_set:Nn \l_mt_mod_meta_dim {\box_wd:N\l_mt_mod_meta_box}
+   \begin{tabularx}{\linewidth}{@{} >{\raggedright\arraybackslash}X >{\raggedleft\arraybackslash}p{\l_mt_mod_meta_dim} @{}}
+    {\sffamily\bfseries\fontsize{13}{19}\selectfont\color{MTAccent}\makebox[7.5mm][l]{\int_compare:nNnT{\value{module}}<{10}{0}\arabic{module}}\color{MTInk}#1} &
+    {\small\sffamily\color{MTMuted}#2}
+   \end{tabularx}\par
+   \vspace{0.8mm}{\color{MTLine}\hrule height \g_mt_rule_weight_dim}\vspace{1.8mm}
+  }{
+   {\sffamily\bfseries\fontsize{13}{19}\selectfont\color{MTAccent}\makebox[7.5mm][l]{\int_compare:nNnT{\value{module}}<{10}{0}\arabic{module}}\color{MTInk}#1\par}
+   \vspace{0.8mm}{\color{MTLine}\hrule height \g_mt_rule_weight_dim}\vspace{1mm}
+   {\small\color{MTMuted}#2\par}
+   \vspace{1.2mm}
+  }
+ }
+}
+\NewDocumentCommand{\DeclareLessonModule}{m+m}{\cs_gset:cpn{mt_module_#1:}{#2}}
+\NewDocumentCommand{\UseLessonModules}{m}{
+ \clist_map_inline:nn{#1}{
+  \exp_args:NV\clist_if_in:nnT\g_mt_module_breaks_tl{##1}{\par\newpage}
+  \cs_if_exist:cTF{mt_module_##1:}{\use:c{mt_module_##1:}}{
+   \PackageError{mathteach}{Unknown lesson module: ##1}{Check the modules key in config/lesson.tex.}
+  }
+ }
+}
+\NewDocumentCommand{\RenderLesson}{}{\exp_args:NV\UseLessonModules\g_mt_modules_tl}
+\ExplSyntaxOff
+
+% P0-1：重构 knowledge（白底+上下出版物细线）与 MethodBox（极浅冷灰底+顶部细线），保持各自跨页能力
+\newif\ifmt@kbnested
+\NewDocumentEnvironment{knowledge}{O{}m}{
+ \ifnum\value{tcblayer}>0\relax
+  \mt@kbnestedtrue
+  \par\smallskip{\sffamily\bfseries\color{MTInk}#2}\par\nobreak\smallskip
+ \else
+  \mt@kbnestedfalse
+  \begin{tcolorbox}[enhanced,breakable,frame hidden,colback=MTPageBg,colupper=MTInk,
+    borderline north={\mtaccentrulept}{0pt}{MTAccent},
+    borderline south={\mtruleweightpt}{0pt}{MTLine},
+    arc=0pt,left=0mm,right=0mm,top=2.2mm,bottom=2mm,boxsep=0mm,before skip=2.6mm,after skip=2.6mm,#1]
+  % 标题后禁止立即分页：否则可跨页的知识框会只剩标题条留在页底。
+  {\sffamily\bfseries\color{MTInk}#2}\par\nobreak\smallskip
+ \fi
+}{
+ \ifmt@kbnested\else\end{tcolorbox}\fi
+}
+
+\newif\ifmt@mbnested
+\NewDocumentEnvironment{methodbox}{O{}m}{
+ \ifnum\value{tcblayer}>0\relax
+  \mt@mbnestedtrue
+  \par\smallskip{\sffamily\bfseries\color{MTAccent}#2}\par\nobreak\smallskip
+ \else
+  \mt@mbnestedfalse
+  \begin{tcolorbox}[enhanced,breakable,frame hidden,colback=MTKBoxBg,colupper=MTInk,
+    borderline north={\mtmethodboxrulept}{0pt}{MTKBoxLine},
+    arc=0pt,left=3.2mm,right=3mm,top=1.8mm,bottom=1.8mm,boxsep=0mm,before skip=2.4mm,after skip=2.4mm,#1]
+  {\sffamily\bfseries\color{MTAccent}#2}\par\nobreak\smallskip
+ \fi
+}{
+ \ifmt@mbnested\else\end{tcolorbox}\fi
+}
+\NewDocumentCommand{\MethodBox}{m+m}{\begin{methodbox}{#1}#2\end{methodbox}}
+\NewDocumentCommand{\SmallNote}{m}{\par{\small\color{MTMuted}#1\par}}
+\NewDocumentCommand{\SafePageBreak}{}{\par\newpage}
